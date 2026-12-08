@@ -327,11 +327,11 @@ module CommandChecker
 
     class AddUniqueConstraintUsingIndex < TestMigration
       def up
-        add_unique_constraint :users, using_index: "index_users_on_email"
+        add_unique_constraint :users, using_index: "index_users_on_email", name: "users_email_constraint"
       end
 
       def down
-        remove_unique_constraint :users, :email
+        remove_unique_constraint :users, name: "users_email_constraint"
       end
     end
 
