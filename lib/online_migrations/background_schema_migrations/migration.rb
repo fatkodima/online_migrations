@@ -160,12 +160,12 @@ module OnlineMigrations
 
       # @private
       def run
+        statement_timeout = self.statement_timeout || OnlineMigrations.config.statement_timeout
+
         on_shard_if_present do
           with_connection do |connection|
-            connection.with_lock_retries do
-              statement_timeout = self.statement_timeout || OnlineMigrations.config.statement_timeout
-
-              with_statement_timeout(connection, statement_timeout) do
+            with_statement_timeout(connection, statement_timeout) do
+              connection.with_lock_retries do
                 if index_addition?
                   index = connection.indexes(table_name).find { |i| name.match?(/\b#{i.name}\b/) }
                   if index
