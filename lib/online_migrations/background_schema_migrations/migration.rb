@@ -180,7 +180,7 @@ module OnlineMigrations
                 connection.execute(definition)
 
                 # Outdated statistics + a new index can hurt performance of existing queries.
-                if OnlineMigrations.config.auto_analyze
+                if index_addition? && OnlineMigrations.config.auto_analyze
                   connection.execute("ANALYZE #{table_name}")
                 end
               end
