@@ -13,18 +13,19 @@ module OnlineMigrations
       def run
         return if migration.cancelled? || migration.succeeded?
 
-        migration.running! if migration.pending? || migration.errored?
         migration_payload = { migration: migration }
+
+        if should_throttle?
+          ActiveSupport::Notifications.instrument("throttled.background_schema_migrations", migration_payload)
+          return
+        end
+
+        migration.running! if migration.pending? || migration.errored?
 
         if migration.attempts == 0
           ActiveSupport::Notifications.instrument("started.background_schema_migrations", migration_payload)
         else
           ActiveSupport::Notifications.instrument("retried.background_schema_migrations", migration_payload)
-        end
-
-        if should_throttle?
-          ActiveSupport::Notifications.instrument("throttled.background_schema_migrations", migration_payload)
-          return
         end
 
         migration.update!(

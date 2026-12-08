@@ -201,7 +201,7 @@ module BackgroundSchemaMigrations
       # Throttled
       run_migration(m)
       assert_equal 1, throttled_called
-      assert m.running?
+      assert_not m.running?
 
       run_migration(m)
       assert_equal 1, throttled_called
