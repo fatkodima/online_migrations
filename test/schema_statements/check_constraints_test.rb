@@ -205,6 +205,14 @@ module SchemaStatements
       end
     end
 
+    def test_add_text_limit_constraint_to_reserved_word_column
+      connection.add_text_limit_constraint :milestones, :group, 100
+
+      assert_raises(ActiveRecord::StatementInvalid) do
+        Milestone.create!(group: "a" * 101)
+      end
+    end
+
     def test_add_text_limit_constraint_to_not_text_column_raises
       assert_raises_with_message(RuntimeError, /add_text_limit_constraint must be used only with :text or :string columns/) do
         connection.add_text_limit_constraint :milestones, :points, 100
