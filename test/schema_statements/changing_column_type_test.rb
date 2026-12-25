@@ -301,6 +301,15 @@ module SchemaStatements
       assert_includes constraint.expression, "start_at"
     end
 
+    def test_finalize_column_type_change_ignores_exclusion_constraints_on_similarly_named_columns
+      @connection.add_exclusion_constraint(:projects, "long_name WITH =", using: :btree, name: "long_name_e_constraint")
+      @connection.initialize_column_type_change(:projects, :name, :string)
+      @connection.finalize_column_type_change(:projects, :name)
+
+      expressions = @connection.exclusion_constraints(:projects).map(&:expression)
+      assert_equal 1, expressions.count("long_name WITH =")
+    end
+
     def test_finalize_column_type_change_preserves_not_null_without_default
       @connection.initialize_column_type_change(:projects, :description, :text)
 
