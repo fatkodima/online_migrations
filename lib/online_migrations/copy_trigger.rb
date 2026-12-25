@@ -84,7 +84,7 @@ module OnlineMigrations
           type_cast_function = type_cast_functions[old_name]
 
           if type_cast_function
-            "NEW.#{quoted_new_name} := #{type_cast_function.gsub(old_name.to_s, "NEW.#{quoted_old_name}")}"
+            "NEW.#{quoted_new_name} := #{type_cast_function.gsub(/\b#{old_name}\b/, "NEW.#{quoted_old_name}")}"
           else
             "NEW.#{quoted_new_name} := NEW.#{quoted_old_name}"
           end

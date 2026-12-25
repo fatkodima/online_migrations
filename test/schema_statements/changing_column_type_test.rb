@@ -76,6 +76,14 @@ module SchemaStatements
       assert_equal 123, @connection.select_value("SELECT score_for_type_change FROM projects WHERE id = #{p.id}")
     end
 
+    def test_initialize_column_type_change_type_cast_function_containing_column_name
+      @connection.add_column(:projects, :date, :string)
+      @connection.initialize_column_type_change(:projects, :date, :date, type_cast_function: "to_date(date, 'YYYY-MM-DD')")
+      clear_caches
+      p = Project.create!(description: "Required description", date: "2026-12-25")
+      assert_equal "2026-12-25", @connection.select_value("SELECT date_for_type_change FROM projects WHERE id = #{p.id}")
+    end
+
     def test_initialize_columns_type_change_raises_for_incorrect_column_and_type_format
       assert_raises_with_message(ArgumentError, "columns_and_types must be an array of arrays") do
         @connection.initialize_columns_type_change(:projects, [:name, :string])
