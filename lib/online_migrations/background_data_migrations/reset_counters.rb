@@ -26,12 +26,17 @@ module OnlineMigrations
           counter_name = reflection.counter_cache_column
 
           quoted_association_table = connection.quote_table_name(has_many_association.table_name)
+          # The alias is needed when the association is to the same table.
           count_subquery = <<~SQL
             SELECT COUNT(*)
-            FROM #{quoted_association_table}
-            WHERE #{quoted_association_table}.#{connection.quote_column_name(foreign_key)} =
+            FROM #{quoted_association_table} AS counted
+            WHERE counted.#{connection.quote_column_name(foreign_key)} =
               #{model.quoted_table_name}.#{model.quoted_primary_key}
           SQL
+
+          if (type = has_many_association.type) # polymorphic association
+            count_subquery += "AND counted.#{connection.quote_column_name(type)} = #{connection.quote(model.polymorphic_name)}"
+          end
 
           "#{connection.quote_column_name(counter_name)} = (#{count_subquery})"
         end
