@@ -512,10 +512,11 @@ module OnlineMigrations
       end
 
       def __copy_exclusion_constraints(table_name, from_column, to_column)
-        exclusion_constraints = exclusion_constraints(table_name).select { |c| c.expression.include?(from_column) }
+        from_column_re = /\b#{from_column}\b/
+        exclusion_constraints = exclusion_constraints(table_name).select { |c| c.expression.match?(from_column_re) }
 
         exclusion_constraints.each do |constraint|
-          new_expression = constraint.expression.gsub(from_column, to_column)
+          new_expression = constraint.expression.gsub(from_column_re, to_column)
           add_exclusion_constraint(
             table_name,
             new_expression,
