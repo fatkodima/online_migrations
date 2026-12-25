@@ -14,11 +14,18 @@ module BackgroundDataMigrations
       belongs_to :user, counter_cache: true
       has_many :subscriptions
       has_many :subscribers, through: :subscriptions
+      has_many :comments, as: :commentable
+      belongs_to :parent, class_name: name, counter_cache: :children_count
+      has_many :children, class_name: name, foreign_key: :parent_id
     end
 
     class Subscription < ActiveRecord::Base
       belongs_to :project, counter_cache: :subscribers_count
       belongs_to :subscriber, class_name: User.name
+    end
+
+    class Comment < ActiveRecord::Base
+      belongs_to :commentable, polymorphic: true, counter_cache: true
     end
 
     def setup
@@ -32,7 +39,10 @@ module BackgroundDataMigrations
 
       @connection.create_table(:projects, force: :cascade) do |t|
         t.belongs_to :user
+        t.belongs_to :parent
         t.integer :subscribers_count
+        t.integer :comments_count
+        t.integer :children_count
       end
 
       @connection.create_table(:subscriptions, force: :cascade) do |t|
@@ -40,9 +50,14 @@ module BackgroundDataMigrations
         t.belongs_to :subscriber
       end
 
+      @connection.create_table(:comments, force: :cascade) do |t|
+        t.belongs_to :commentable, polymorphic: true
+      end
+
       User.reset_column_information
       Project.reset_column_information
       Subscription.reset_column_information
+      Comment.reset_column_information
 
       @user1 = User.create!(banned: true)
       @user2 = User.create!
@@ -60,6 +75,7 @@ module BackgroundDataMigrations
       @connection.drop_table(:users, if_exists: true)
       @connection.drop_table(:projects, if_exists: true)
       @connection.drop_table(:subscriptions, if_exists: true)
+      @connection.drop_table(:comments, if_exists: true)
     end
 
     def test_relation
@@ -109,6 +125,34 @@ module BackgroundDataMigrations
       assert_equal 2, @project1.reload.subscribers_count
       assert_equal 0, @project2.reload.subscribers_count
       assert_equal 1, @project3.reload.subscribers_count
+    end
+
+    def test_polymorphic_association
+      @project1.comments.create!
+      Comment.insert!({ commentable_id: @project1.id, commentable_type: User.name })
+
+      # Reset manually counters, generated via counter cache
+      Project.update_all(comments_count: 0)
+
+      migration = OnlineMigrations::BackgroundDataMigrations::ResetCounters.new(Project.name, [:comments])
+      run_migration(migration)
+
+      assert_equal 1, @project1.reload.comments_count
+      assert_equal 0, @project2.reload.comments_count
+    end
+
+    def test_association_with_same_table
+      @project2.update!(parent: @project1)
+      @project3.update!(parent: @project1)
+
+      # Reset manually counters, generated via counter cache
+      Project.update_all(children_count: 0)
+
+      migration = OnlineMigrations::BackgroundDataMigrations::ResetCounters.new(Project.name, [:children])
+      run_migration(migration)
+
+      assert_equal 2, @project1.reload.children_count
+      assert_equal 0, @project2.reload.children_count
     end
 
     def test_touches_parent
