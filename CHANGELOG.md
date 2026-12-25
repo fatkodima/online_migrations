@@ -1,5 +1,7 @@
 ## master (unreleased)
 
+- Fix `backfill_columns_in_background` to not skip rows where multiple of the columns are `NULL`
+
 ## 0.37.0 (2026-09-23)
 
 - Add ability to restart background migrations
