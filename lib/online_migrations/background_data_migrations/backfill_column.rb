@@ -19,19 +19,19 @@ module OnlineMigrations
       end
 
       def collection
-        column, value = updates.first
+        conditions = updates.map do |column, value|
+          arel_column = model.arel_table[column]
 
-        relation =
-          if updates.size == 1 && !value.nil?
-            # If value is nil, the generated SQL is correct (`WHERE column IS NOT NULL`).
-            # Otherwise, the SQL is `WHERE column != value`. This condition ignores column
-            # with NULLs in it, so we need to also manually check for NULLs.
-            arel_column = model.arel_table[column]
-            model.unscoped.where(arel_column.not_eq(value).or(arel_column.eq(nil)))
+          if value.nil?
+            arel_column.not_eq(nil)
           else
-            model.unscoped.where.not(updates)
+            # `WHERE column != value` ignores rows with NULLs in the column,
+            # so we need to also manually check for NULLs.
+            arel_column.not_eq(value).or(arel_column.eq(nil))
           end
+        end
 
+        relation = model.unscoped.where(conditions.inject(:or))
         relation.in_batches(of: 100, use_ranges: true)
       end
 
