@@ -579,7 +579,7 @@ module OnlineMigrations
       else
         add_check_constraint(
           table_name,
-          "char_length(#{column_name}) <= #{limit}",
+          "char_length(#{quote_column_name(column_name)}) <= #{limit}",
           name: name,
           validate: false
         )
