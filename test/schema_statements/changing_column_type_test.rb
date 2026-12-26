@@ -125,6 +125,31 @@ module SchemaStatements
       end
     end
 
+    def test_initialize_column_type_change_copies_default_function
+      @connection.add_column(:projects, :added_at, :timestamp, default: -> { "now()" }, null: false)
+      change_column_type(:projects, :added_at, :timestamptz)
+
+      Project.reset_column_information
+      p = Project.create!(description: "Description")
+      assert_not_nil p.reload.added_at
+    end
+
+    def test_initialize_column_type_change_does_not_override_passed_default
+      @connection.add_column(:projects, :added_at, :timestamp, default: -> { "now()" })
+      @connection.initialize_column_type_change(:projects, :added_at, :timestamptz, default: nil)
+
+      assert_nil column_for(:projects, :added_at_for_type_change).default_function
+    end
+
+    def test_initialize_column_type_change_ignores_default_function_of_serial_and_generated_columns
+      @connection.add_column(:projects, :position, :serial)
+      @connection.add_column(:projects, :upper_name, :virtual, type: :text, as: "upper(name)", stored: true)
+      @connection.initialize_columns_type_change(:projects, [[:position, :bigint], [:upper_name, :string]])
+
+      assert_nil column_for(:projects, :position_for_type_change).default_function
+      assert_nil column_for(:projects, :upper_name_for_type_change).default_function
+    end
+
     def test_initialize_column_type_change_creates_copy_triggers
       @connection.initialize_column_type_change(:projects, :name, :string)
       clear_caches
