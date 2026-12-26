@@ -440,10 +440,18 @@ module OnlineMigrations
               end
             end
 
+          # Copy the sort order for the old column (if any) to the new column.
+          orders = index.orders
+          if orders.is_a?(Hash)
+            orders = orders.transform_keys { |column| column == from_column ? to_column : column }
+          end
+
           options = {
             unique: index.unique,
             length: index.lengths,
-            order: index.orders,
+            order: orders,
+            nulls_not_distinct: index.nulls_not_distinct,
+            comment: index.comment,
           }
 
           options[:using] = index.using if index.using
