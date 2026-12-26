@@ -296,10 +296,45 @@ module SchemaStatements
       assert_equal 10, @connection.indexes(:projects).count # 6 for 'name' and its duplicate column, 3 others
     end
 
+    def test_finalize_column_type_change_copies_index_options
+      @connection.add_index(:projects, [:score, :star_count], order: { star_count: :desc }, comment: "Popular first")
+      @connection.add_index(:projects, :star_count, order: :desc)
+      @connection.initialize_column_type_change(:projects, :star_count, :integer)
+      @connection.finalize_column_type_change(:projects, :star_count)
+
+      indexes = @connection.indexes(:projects)
+      index = indexes.find { |i| i.columns == ["score", "star_count"] }
+      assert_equal({ "star_count" => :desc }, index.orders)
+      assert_equal "Popular first", index.comment
+
+      index = indexes.find { |i| i.columns == ["star_count"] }
+      assert_equal :desc, index.orders
+
+      if @connection.database_version >= 15_00_00
+        @connection.add_index(:projects, :company_id, unique: true, nulls_not_distinct: true)
+        @connection.initialize_column_type_change(:projects, :company_id, :text)
+        @connection.finalize_column_type_change(:projects, :company_id)
+
+        index = @connection.indexes(:projects).find { |i| i.columns == ["company_id"] }
+        assert index.nulls_not_distinct
+      end
+    end
+
     def test_finalize_column_type_change_copies_foreign_key
       @connection.initialize_column_type_change(:projects, :user_id, :bigint)
       @connection.finalize_column_type_change(:projects, :user_id)
       assert @connection.foreign_key_exists?(:projects, to_table: :users, column: :user_id_for_type_change)
+    end
+
+    def test_finalize_column_type_change_copies_deferrable_foreign_key
+      @connection.remove_foreign_key(:projects, :users)
+      @connection.add_foreign_key(:projects, :users, deferrable: :deferred)
+
+      @connection.initialize_column_type_change(:projects, :user_id, :bigint)
+      @connection.finalize_column_type_change(:projects, :user_id)
+
+      foreign_key = @connection.foreign_keys(:projects).find { |fk| fk.column == "user_id" }
+      assert_equal :deferred, foreign_key.deferrable
     end
 
     def test_finalize_column_type_change_copies_check_constraints

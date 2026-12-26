@@ -2,7 +2,7 @@
 
 - Fix `backfill_columns_in_background` to not skip rows where multiple of the columns are `NULL`
 - Fix `reset_counters_in_background` for polymorphic associations and for associations to the same table
-- Fix changing the type of a column to keep its default when it is a function, like `now()`
+- Various fixes for changing the type of a column
 
 ## 0.37.0 (2026-09-23)
 

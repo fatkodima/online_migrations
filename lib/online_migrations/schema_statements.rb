@@ -947,6 +947,7 @@ module OnlineMigrations
           primary_key: options[:primary_key] || fk.primary_key,
           on_delete: fk.on_delete,
           on_update: fk.on_update,
+          deferrable: fk.deferrable,
           validate: false,
         }
         fkey_options[:name] = options[:name] if options[:name]
