@@ -381,10 +381,20 @@ module OnlineMigrations
 
       tmp_column_names = column_names.map { |column_name| __change_type_column(column_name) }
 
+      # Indexes of unique and exclusion constraints can be removed only together with the constraint.
+      unique_constraint_names = unique_constraints(table_name).map(&:name)
+      exclusion_constraint_names = exclusion_constraints(table_name).map(&:name)
+
       # Safely remove existing indexes and foreign keys first, if any.
       tmp_column_names.each do |column_name|
         __indexes_for(table_name, column_name).each do |index|
-          remove_index(table_name, name: index.name, algorithm: :concurrently)
+          if unique_constraint_names.include?(index.name)
+            remove_unique_constraint(table_name, name: index.name)
+          elsif exclusion_constraint_names.include?(index.name)
+            remove_exclusion_constraint(table_name, name: index.name)
+          else
+            remove_index(table_name, name: index.name, algorithm: :concurrently)
+          end
         end
 
         __foreign_keys_for(table_name, column_name).each do |fk|

@@ -519,6 +519,15 @@ module SchemaStatements
       assert_equal :string, column.type
     end
 
+    def test_cleanup_column_type_change_with_unique_and_exclusion_constraints
+      @connection.add_unique_constraint(:projects, [:user_id, :start_at], name: "unique_start_at")
+      change_column_type(:projects, :start_at, :timestamp)
+
+      assert_not @connection.column_exists?(:projects, :start_at_for_type_change)
+      assert @connection.index_exists?(:projects, [:user_id, :start_at], unique: true)
+      assert_equal 1, @connection.exclusion_constraints(:projects).size
+    end
+
     private
       def column_for(table_name, column_name)
         @connection.columns(table_name).find { |c| c.name == column_name.to_s }
