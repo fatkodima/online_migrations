@@ -131,6 +131,12 @@ module OnlineMigrations
               old_col_options = old_col_options.merge(default: old_col.default, null: old_col.null)
             end
             add_column(table_name, tmp_column_name, new_type, **old_col_options, **column_options)
+
+            # The sequence of a serial column is dropped together with the old column.
+            if old_col.default_function && !old_col.serial? && !old_col.virtual? && !column_options.key?(:default)
+              # Set separately, because adding a column with a volatile default rewrites the table.
+              change_column_default(table_name, tmp_column_name, -> { old_col.default_function })
+            end
           end
         end
 
