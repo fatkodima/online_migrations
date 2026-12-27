@@ -267,6 +267,35 @@ module SchemaStatements
       assert_equal(1, indexes.count { |index| index.where && index.where.include?("user_id IS NOT NULL") })
     end
 
+    def test_changing_column_type_keeps_partial_indexes_on_other_columns
+      @connection.add_column(:projects, :deleted_at, :datetime)
+      @connection.add_index(:projects, :company_id, unique: true, where: "deleted_at IS NULL")
+
+      change_column_type(:projects, :deleted_at, :timestamptz)
+
+      index = index_on(:projects, :company_id)
+      assert index.unique
+      assert_equal "(deleted_at IS NULL)", index.where
+    end
+
+    def test_changing_column_type_ignores_partial_indexes_not_using_column
+      @connection.add_column(:projects, :date, :datetime)
+      @connection.add_index(:projects, :company_id, where: "start_at > '2026-01-01'::date")
+
+      change_column_type(:projects, :date, :timestamptz)
+      assert_equal "index_projects_on_company_id", index_on(:projects, :company_id).name
+    end
+
+    def test_changing_column_type_keeps_included_columns_of_indexes
+      @connection.add_index(:projects, :company_id, include: [:score])
+
+      change_column_type(:projects, :score, :text)
+      assert_equal ["score"], index_on(:projects, :company_id).include
+
+      change_column_type(:projects, :company_id, :text)
+      assert_equal ["score"], index_on(:projects, :company_id).include
+    end
+
     def test_finalize_column_type_change_copies_indexes_with_long_names
       long_column_name = "a" * (@connection.max_identifier_length - "index_projects_on_".length)
 
@@ -529,6 +558,10 @@ module SchemaStatements
     end
 
     private
+      def index_on(table_name, column_name)
+        @connection.indexes(table_name).find { |index| index.columns == [column_name.to_s] }
+      end
+
       def column_for(table_name, column_name)
         @connection.columns(table_name).find { |c| c.name == column_name.to_s }
       end

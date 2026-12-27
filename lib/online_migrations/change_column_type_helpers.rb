@@ -466,6 +466,10 @@ module OnlineMigrations
 
           options[:using] = index.using if index.using
 
+          if index.include
+            options[:include] = index.include.map { |column| column == from_column ? to_column : column }
+          end
+
           if index.where
             options[:where] = index.where.gsub(/\b#{from_column}\b/, to_column)
           end
@@ -482,7 +486,7 @@ module OnlineMigrations
           # If the index name is custom - do not rely on auto generated index names, because this
           # doesn't work (idempotency check does not work, rails does not consider ':where' option)
           # when there are partial and "classic" indexes on the same columns.
-          if index.name == index_name(table_name, columns)
+          if index.name == index_name(table_name, columns) && new_columns != columns
             options[:name] = index_name(table_name, new_columns)
           else
             truncated_index_name = index.name[0, max_identifier_length - "_2".length]
@@ -495,14 +499,34 @@ module OnlineMigrations
 
       def __indexes_for(table_name, column_name)
         column_name = column_name.to_s
+        dependent_index_names = __dependent_index_names(table_name, column_name)
 
         indexes(table_name).select do |index|
-          if index.columns.is_a?(String)
+          if dependent_index_names.include?(index.name)
+            true
+          elsif index.columns.is_a?(String)
             index.columns =~ /\b#{column_name}\b/
           else
             index.columns.include?(column_name)
           end
         end
+      end
+
+      # Returns names of the indexes that use the column in any way: as a key, in an expression,
+      # and in the WHERE or INCLUDE clause.
+      def __dependent_index_names(table_name, column_name)
+        select_values(<<~SQL)
+          SELECT c.relname
+          FROM pg_catalog.pg_depend d
+            INNER JOIN pg_catalog.pg_class c
+              ON c.oid = d.objid
+            INNER JOIN pg_catalog.pg_attribute a
+              ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+          WHERE d.classid = 'pg_class'::regclass
+            AND d.refclassid = 'pg_class'::regclass
+            AND d.refobjid = #{quote(quote_table_name(table_name))}::regclass
+            AND a.attname = #{quote(column_name)}
+        SQL
       end
 
       # While its rare for a column to have multiple foreign keys, PostgreSQL supports this.
