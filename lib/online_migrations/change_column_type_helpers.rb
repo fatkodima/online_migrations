@@ -498,18 +498,8 @@ module OnlineMigrations
       end
 
       def __indexes_for(table_name, column_name)
-        column_name = column_name.to_s
         dependent_index_names = __dependent_index_names(table_name, column_name)
-
-        indexes(table_name).select do |index|
-          if dependent_index_names.include?(index.name)
-            true
-          elsif index.columns.is_a?(String)
-            index.columns =~ /\b#{column_name}\b/
-          else
-            index.columns.include?(column_name)
-          end
-        end
+        indexes(table_name).select { |index| dependent_index_names.include?(index.name) }
       end
 
       # Returns names of the indexes that use the column in any way: as a key, in an expression,
@@ -517,15 +507,25 @@ module OnlineMigrations
       def __dependent_index_names(table_name, column_name)
         select_values(<<~SQL)
           SELECT c.relname
-          FROM pg_catalog.pg_depend d
+          FROM pg_catalog.pg_index i
             INNER JOIN pg_catalog.pg_class c
-              ON c.oid = d.objid
+              ON c.oid = i.indexrelid
             INNER JOIN pg_catalog.pg_attribute a
-              ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
-          WHERE d.classid = 'pg_class'::regclass
-            AND d.refclassid = 'pg_class'::regclass
-            AND d.refobjid = #{quote(quote_table_name(table_name))}::regclass
+              ON a.attrelid = i.indrelid
+          WHERE i.indrelid = #{quote(quote_table_name(table_name))}::regclass
             AND a.attname = #{quote(column_name)}
+            AND (
+              a.attnum = ANY(i.indkey) -- includes the INCLUDE columns
+              OR EXISTS (
+                SELECT 1
+                FROM pg_catalog.pg_depend d
+                WHERE d.classid = 'pg_class'::regclass
+                  AND d.objid = i.indexrelid
+                  AND d.refclassid = 'pg_class'::regclass
+                  AND d.refobjid = i.indrelid
+                  AND d.refobjsubid = a.attnum
+              )
+            )
         SQL
       end
 
