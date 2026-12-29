@@ -231,8 +231,10 @@ module OnlineMigrations
             case type_cast_function
             when Arel::Nodes::SqlLiteral
               type_cast_function
-            else
+            when /\A\w+\z/
               Arel::Nodes::NamedFunction.new(type_cast_function.to_s, [old_value])
+            else
+              raise ArgumentError, "#{type_cast_function.inspect} is not a valid function name"
             end
         end
 

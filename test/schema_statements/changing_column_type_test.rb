@@ -215,6 +215,12 @@ module SchemaStatements
       assert_equal 1, p.reload.company_id
     end
 
+    def test_backfill_column_for_type_change_raises_for_invalid_type_cast_function
+      assert_raises_with_message(ArgumentError, /is not a valid function name/) do
+        change_column_type(:projects, :settings, :jsonb, type_cast_function: "settings; drop table users")
+      end
+    end
+
     def test_backfill_column_for_type_change_in_background
       @connection.initialize_column_type_change(:projects, :name, :string)
       @connection.backfill_column_for_type_change_in_background(
