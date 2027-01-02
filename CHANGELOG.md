@@ -1,5 +1,7 @@
 ## master (unreleased)
 
+## 0.38.0 (2027-01-02)
+
 - Fix `backfill_columns_in_background` to not skip rows where multiple of the columns are `NULL`
 - Fix `reset_counters_in_background` for polymorphic associations and for associations to the same table
 - Various fixes for changing the type of a column
